@@ -18,6 +18,7 @@ builder.Services.AddScoped<ShopsService>();
 builder.Services.AddScoped<AppointmentRepository>();
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<AppointmentsService>();
+builder.Services.AddScoped<AppointmentSeriesService>();
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = HttpErrorHandler.Validation);

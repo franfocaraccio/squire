@@ -48,6 +48,23 @@ Only repositories use the `DbContext`. A module reads another module's data only
 | `GET /shops/{shopId}/availability?serviceId=&date=&days=&staffId=` | Free start times for `days` days from `date` (`YYYY-MM-DD`, shop time). Leave out `staffId` to include all staff. |
 | `POST /appointments` | Books an appointment. Body: `shopId`, `serviceId`, `staffId` (optional), `start` (ISO 8601), `customerName`, `customerPhone`. Returns `201`, or `409` when the time is not available. |
 | `POST /appointments/{id}/cancel` | Cancels an appointment. |
+| `POST /appointment-series` | Books a series: the same service with the same staff member, every few weeks. Body: `shopId`, `serviceId`, `staffId`, `start` (ISO 8601, the first occurrence), `everyWeeks` (1 to 4), `count` (2 to 12), `customerName`, `customerPhone`. Every occurrence starts at the same local time in the shop's time zone, across daylight saving time changes. Books all occurrences or none: returns `201` with `id` and `occurrences`, or `409` with `conflicts` (the start of each occurrence that is not available). |
+| `POST /appointment-series/{id}/cancel` | Body: `{ "from": "YYYY-MM-DD" }`. Cancels the occurrences on or after that date (shop time) and returns the series. |
 | `GET /shops/{shopId}/schedule?date=` | The staff, working hours, time off, and appointments of one day. |
 
 The server log shows the duration of each request.
+
+## No double booking
+
+Two booked appointments of the same staff member never overlap, even under concurrent requests. PostgreSQL enforces it with
+the exclusion constraint `ex_appointments_staff_no_overlap` (GiST over `staff_id` and `tstzrange(start_at, end_at, '[)')`,
+only for `status = 'booked'`, using the `btree_gist` extension). The services still check availability first, for a clear
+`409` and the list of conflicts. When a concurrent booking wins the race, the insert fails with an exclusion violation or a
+deadlock, nothing is saved, and the service checks again and answers `409`.
+
+## Performance
+
+Availability and booking checks load the busy intervals (booked appointments and time off) of all the staff members and
+time windows they need in 2 queries, then compute in memory. The queries use range overlap
+(`tstzrange(start_at, end_at, '[)') && <windows>`), which the GiST indexes answer without reading each staff member's
+earlier history: the no-overlap constraint's index for appointments, and `ix_time_off_staff_id_period` for time off.

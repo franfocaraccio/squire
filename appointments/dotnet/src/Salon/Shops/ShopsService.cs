@@ -24,5 +24,9 @@ public class ShopsService(ShopRepository shops)
     }
 
     public Task<List<TimeOff>> FindTimeOff(ICollection<Guid> staffIds, DateTime from, DateTime to) =>
-        shops.FindTimeOff(staffIds, from, to);
+        shops.FindTimeOff(staffIds, [new Interval(from, to)]);
+
+    /// <summary>Time off of these staff members that overlaps any of the windows.</summary>
+    public Task<List<TimeOff>> FindTimeOff(ICollection<Guid> staffIds, IReadOnlyCollection<Interval> windows) =>
+        shops.FindTimeOff(staffIds, windows);
 }

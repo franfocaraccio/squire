@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Salon.Common;
 using Salon.Data;
 
 namespace Salon.Shops;
@@ -32,10 +33,15 @@ public class ShopRepository(SalonDbContext db)
             .OrderBy(s => s.Name)
             .ToListAsync();
 
-    public Task<List<TimeOff>> FindTimeOff(ICollection<Guid> staffIds, DateTime from, DateTime to) =>
+    /// <summary>Time off of these staff members that overlaps any of the windows. Uses the GiST index ix_time_off_staff_id_period.</summary>
+    public Task<List<TimeOff>> FindTimeOff(ICollection<Guid> staffIds, IReadOnlyCollection<Interval> windows) =>
         db.TimeOff
+            .FromSql($"""
+                SELECT * FROM time_off
+                WHERE staff_id = ANY({staffIds.ToArray()})
+                  AND tstzrange(start_at, end_at, '[)') && {TimeWindows.ToMultirangeParameter(windows)}
+                """)
             .AsNoTracking()
-            .Where(t => staffIds.Contains(t.StaffId) && t.StartAt < to && t.EndAt > from)
             .OrderBy(t => t.StartAt)
             .ToListAsync();
 }

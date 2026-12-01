@@ -10,9 +10,13 @@ public readonly record struct Interval(DateTime Start, DateTime End)
 public static class Time
 {
     /// <summary>Converts a wall-clock time on a local date to the UTC instant, honouring daylight saving time.</summary>
-    public static DateTime WallClockToUtc(DateOnly date, string time, string timezone)
+    public static DateTime WallClockToUtc(DateOnly date, string time, string timezone) =>
+        WallClockToUtc(date, TimeOnly.ParseExact(time, "HH:mm", CultureInfo.InvariantCulture), timezone);
+
+    /// <summary>Converts a wall-clock time on a local date to the UTC instant, honouring daylight saving time.</summary>
+    public static DateTime WallClockToUtc(DateOnly date, TimeOnly time, string timezone)
     {
-        var local = date.ToDateTime(TimeOnly.ParseExact(time, "HH:mm", CultureInfo.InvariantCulture));
+        var local = date.ToDateTime(time);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(timezone);
         if (zone.IsInvalidTime(local))
         {
@@ -23,7 +27,11 @@ public static class Time
     }
 
     public static DateOnly ToLocalDate(DateTime instant, string timezone) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(instant, TimeZoneInfo.FindSystemTimeZoneById(timezone)));
+        DateOnly.FromDateTime(ToLocal(instant, timezone));
+
+    /// <summary>The wall-clock date and time of a UTC instant in the time zone.</summary>
+    public static DateTime ToLocal(DateTime instant, string timezone) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(instant, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById(timezone));
 
     /// <summary>0 = Sunday ... 6 = Saturday</summary>
     public static int WeekdayOf(DateOnly date) => (int)date.DayOfWeek;

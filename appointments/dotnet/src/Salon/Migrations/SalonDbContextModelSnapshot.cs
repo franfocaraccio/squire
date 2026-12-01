@@ -22,6 +22,7 @@ namespace Salon.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "appointment_status", new[] { "booked", "cancelled" });
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Salon.Booking.Appointment", b =>
@@ -52,6 +53,10 @@ namespace Salon.Migrations
                         .HasPrecision(3)
                         .HasColumnType("timestamp(3) with time zone")
                         .HasColumnName("end_at");
+
+                    b.Property<Guid?>("SeriesId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("series_id");
 
                     b.Property<Guid>("ServiceId")
                         .HasColumnType("uuid")
@@ -84,6 +89,9 @@ namespace Salon.Migrations
                     b.HasKey("Id")
                         .HasName("pk_appointments");
 
+                    b.HasIndex("SeriesId")
+                        .HasDatabaseName("ix_appointments_series_id");
+
                     b.HasIndex("ServiceId")
                         .HasDatabaseName("ix_appointments_service_id");
 
@@ -94,6 +102,65 @@ namespace Salon.Migrations
                         .HasDatabaseName("ix_appointments_staff_id_start_at");
 
                     b.ToTable("appointments", (string)null);
+                });
+
+            modelBuilder.Entity("Salon.Booking.AppointmentSeries", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer")
+                        .HasColumnName("count");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3)
+                        .HasColumnType("timestamp(3) with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("customer_name");
+
+                    b.Property<string>("CustomerPhone")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("customer_phone");
+
+                    b.Property<int>("EveryWeeks")
+                        .HasColumnType("integer")
+                        .HasColumnName("every_weeks");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("service_id");
+
+                    b.Property<Guid>("ShopId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shop_id");
+
+                    b.Property<Guid>("StaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_appointment_series");
+
+                    b.HasIndex("ServiceId")
+                        .HasDatabaseName("ix_appointment_series_service_id");
+
+                    b.HasIndex("ShopId")
+                        .HasDatabaseName("ix_appointment_series_shop_id");
+
+                    b.HasIndex("StaffId")
+                        .HasDatabaseName("ix_appointment_series_staff_id");
+
+                    b.ToTable("appointment_series", (string)null);
                 });
 
             modelBuilder.Entity("Salon.Shops.Service", b =>
@@ -254,6 +321,12 @@ namespace Salon.Migrations
 
             modelBuilder.Entity("Salon.Booking.Appointment", b =>
                 {
+                    b.HasOne("Salon.Booking.AppointmentSeries", null)
+                        .WithMany("Appointments")
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_appointments_appointment_series_series_id");
+
                     b.HasOne("Salon.Shops.Service", "Service")
                         .WithMany()
                         .HasForeignKey("ServiceId")
@@ -276,6 +349,30 @@ namespace Salon.Migrations
                         .HasConstraintName("fk_appointments_staff_staff_id");
 
                     b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("Salon.Booking.AppointmentSeries", b =>
+                {
+                    b.HasOne("Salon.Shops.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_appointment_series_services_service_id");
+
+                    b.HasOne("Salon.Shops.Shop", null)
+                        .WithMany()
+                        .HasForeignKey("ShopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_appointment_series_shops_shop_id");
+
+                    b.HasOne("Salon.Shops.Staff", null)
+                        .WithMany()
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_appointment_series_staff_staff_id");
                 });
 
             modelBuilder.Entity("Salon.Shops.Service", b =>
@@ -316,6 +413,11 @@ namespace Salon.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_working_hours_staff_staff_id");
+                });
+
+            modelBuilder.Entity("Salon.Booking.AppointmentSeries", b =>
+                {
+                    b.Navigation("Appointments");
                 });
 
             modelBuilder.Entity("Salon.Shops.Shop", b =>

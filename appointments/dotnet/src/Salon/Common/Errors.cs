@@ -10,9 +10,13 @@ public class HttpError(int statusCode, string message) : Exception(message)
 
 public class NotFoundError(string message) : HttpError(StatusCodes.Status404NotFound, message);
 
-public class ConflictError(string message) : HttpError(StatusCodes.Status409Conflict, message);
+public class ConflictError(string message, IReadOnlyList<string>? conflicts = null) : HttpError(StatusCodes.Status409Conflict, message)
+{
+    /// <summary>The starts (ISO 8601) that are not available, when the request booked several times.</summary>
+    public IReadOnlyList<string>? Conflicts { get; } = conflicts;
+}
 
-/// <summary>Writes errors as { statusCode, message }. Validation errors carry a list of messages.</summary>
+/// <summary>Writes errors as { statusCode, message }. Validation errors carry a list of messages. Conflicts of a series carry conflicts.</summary>
 public class HttpErrorHandler : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
@@ -22,7 +26,10 @@ public class HttpErrorHandler : IExceptionHandler
             return false;
         }
         context.Response.StatusCode = error.StatusCode;
-        await context.Response.WriteAsJsonAsync(new { statusCode = error.StatusCode, message = error.Message }, cancellationToken);
+        object body = error is ConflictError { Conflicts: { } conflicts }
+            ? new { statusCode = error.StatusCode, message = error.Message, conflicts }
+            : new { statusCode = error.StatusCode, message = error.Message };
+        await context.Response.WriteAsJsonAsync(body, cancellationToken);
         return true;
     }
 

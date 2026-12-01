@@ -48,6 +48,68 @@ public class BookAppointmentRequest
     public string? CustomerPhone { get; init; }
 }
 
+public class BookSeriesRequest
+{
+    [Required]
+    public Guid? ShopId { get; init; }
+
+    [Required]
+    public Guid? ServiceId { get; init; }
+
+    [Required]
+    public Guid? StaffId { get; init; }
+
+    /// <summary>ISO 8601 instant of the first occurrence. Every occurrence starts at the same local time in the shop's time zone.</summary>
+    [Required]
+    public DateTimeOffset? Start { get; init; }
+
+    [Required, Range(1, 4)]
+    public int? EveryWeeks { get; init; }
+
+    [Required, Range(2, 12)]
+    public int? Count { get; init; }
+
+    [Required]
+    public string? CustomerName { get; init; }
+
+    [Required]
+    public string? CustomerPhone { get; init; }
+}
+
+public class CancelSeriesRequest
+{
+    /// <summary>Local date in the shop's time zone. Occurrences on or after it are cancelled.</summary>
+    [Required]
+    public DateOnly? From { get; init; }
+}
+
+public record SeriesResponse
+{
+    public Guid Id { get; init; }
+    public Guid ShopId { get; init; }
+    public Guid StaffId { get; init; }
+    public Guid ServiceId { get; init; }
+    public required string CustomerName { get; init; }
+    public required string CustomerPhone { get; init; }
+    public int EveryWeeks { get; init; }
+    public int Count { get; init; }
+    /// <summary>One appointment per occurrence, in time order, in any status.</summary>
+    public required List<AppointmentResponse> Occurrences { get; init; }
+
+    public static SeriesResponse From(AppointmentSeries series) => new()
+    {
+        Id = series.Id,
+        ShopId = series.ShopId,
+        StaffId = series.StaffId,
+        ServiceId = series.ServiceId,
+        CustomerName = series.CustomerName,
+        CustomerPhone = series.CustomerPhone,
+        EveryWeeks = series.EveryWeeks,
+        Count = series.Count,
+        Occurrences = series.Appointments.OrderBy(a => a.StartAt).Select(AppointmentResponse.From).ToList(),
+    };
+}
+
 public record AppointmentResponse
 {
     public Guid Id { get; init; }
